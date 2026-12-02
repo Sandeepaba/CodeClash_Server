@@ -1,16 +1,29 @@
 
-const nodemailer = require("nodemailer");
+const { Resend } = require("resend");
 const dotenv = require("dotenv");
 
 dotenv.config();
 
-const transporter = nodemailer.createTransport({
-    service: "gmail",
-    auth: {
-        user: process.env.EMAIL_USER,
-        pass: process.env.EMAIL_PASS
+const sendEmail = async ({ to, subject, html }) => {
+    const apiKey = process.env.RESEND_API_KEY;
+    const from = process.env.EMAIL_FROM;
+
+    if (!apiKey || !from) {
+        throw new Error("Email is not configured. Set RESEND_API_KEY and EMAIL_FROM.");
     }
-});
+
+    const resend = new Resend(apiKey);
+    const { error } = await resend.emails.send({
+        from,
+        to,
+        subject,
+        html
+    });
+
+    if (error) {
+        throw new Error(`Resend failed to send email: ${error.message}`);
+    }
+};
 
 const emailTemplates = {
     account_verification: {
@@ -37,7 +50,6 @@ const sentOtpEmail = async (email, otp, type) => {
         }
 
         const mailOptions = {
-            from: `"My App" <${process.env.EMAIL_USER}>`,
             to: email,
             subject: template.title,
 
@@ -225,7 +237,7 @@ const sentOtpEmail = async (email, otp, type) => {
             `
         };
 
-        await transporter.sendMail(mailOptions);
+        await sendEmail(mailOptions);
 
         console.log(`OTP sent successfully to ${email} for ${type}`);
 
@@ -244,7 +256,6 @@ const sentOtpEmail = async (email, otp, type) => {
 const sendBookingEmail = async (userEmail, userName, eventTitle) => {
     try {
         const mailOptions = {
-            from: `"My App" <${process.env.EMAIL_USER}>`,
             to: userEmail,
             subject: `Booking Confirmed: ${eventTitle}`,
 
@@ -446,7 +457,7 @@ const sendBookingEmail = async (userEmail, userName, eventTitle) => {
             `
         };
 
-        await transporter.sendMail(mailOptions);
+        await sendEmail(mailOptions);
 
         console.log(`Booking confirmation email sent to ${userEmail}`);
 
